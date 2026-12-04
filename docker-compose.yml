@@ -10,8 +10,6 @@ x-spark: &spark
     - .:/workspace
     # Shared by driver and executors: write job outputs here, not in /tmp
     - spark-data:/data
-    # Event logs written by the drivers and read by the history server
-    - ./history:/tmp/spark-events
   environment:
     # Links shown in the web UIs point to localhost, where their ports are reachable
     SPARK_PUBLIC_DNS: localhost
