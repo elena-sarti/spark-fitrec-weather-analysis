@@ -15,6 +15,7 @@ output/
 metastore_db/
 derby.log
 spark-warehouse/
+history/
 
 # --- Build Scala / Java / Gradle ---
 build/
