@@ -1,4 +1,4 @@
-object FitRecCleaning:
+object FitRecCleaning {
 
   // 99th percentile of the speed per sport, computed on the sample.
   // Fixed constants: they only cut GPS noise, they are not a result of the analysis.
@@ -9,5 +9,8 @@ object FitRecCleaning:
   )
 
   // FitRec record = (userId, workoutId, sport, gender, hourBucket, speed, (latCell, lonCell))
-  def isValid(r: (Int, Int, String, String, Long, Double, (Int, Int))): Boolean =
+  def isValid(r: (Int, Int, String, String, Long, Double, (Int, Int))): Boolean = {
     MaxSpeedBySport.get(r._3).exists(max => r._6 <= max)
+  }
+
+}

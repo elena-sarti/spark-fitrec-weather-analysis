@@ -12,33 +12,35 @@ import scala.util.Try
  *    0: station_id, 1: city, 2: country, 3: latitude, 4: longitude,
  *    5: elevation, 6: date_begin, 7: date_end
  */
-object FitRecWeatherParser:
+object FitRecWeatherParser {
 
   /** Converts a Unix timestamp in the corresponding hourly bucket. */
-  def hourBucketFromTimestamp(timestampStr: String): Long =
+  def hourBucketFromTimestamp(timestampStr: String): Long = {
     val ts = timestampStr.trim.toDouble.toLong
     Math.floorDiv(ts, 3600L)
+  }
 
   /** Converts (YYYY-MM-DD, hour) in the corresponding hourly bucket. */
-  def hourBucketFromDateHour(dateStr: String, hourStr: String): Long =
+  def hourBucketFromDateHour(dateStr: String, hourStr: String): Long = {
     val Array(y, m, d) = dateStr.trim.split("-").map(_.toInt)
     val h = hourStr.trim.split(":")(0).toInt
     val epochSec = LocalDateTime.of(y, m, d, h, 0).toEpochSecond(ZoneOffset.UTC)
     Math.floorDiv(epochSec, 3600L)
+  }
 
-  /** Same rounding as Python's round(): half to even, so that cells match the Python version. */
-  private def cell(lat: Double, lon: Double): (Int, Int) =
+  private def cell(lat: Double, lon: Double): (Int, Int) = {
     (Math.rint(lat).toInt, Math.rint(lon).toInt)
+  }
 
   /**
    * Parses a line of the workouts dataset.
    * Returns: (user_id, workout_id, sport, gender, hour_bucket, speed_kmh, (lat_cell, lon_cell))
    */
-  def parseFitRecLine(line: String): Option[(Int, Int, String, String, Long, Double, (Int, Int))] =
-    Try
+  def parseFitRecLine(line: String): Option[(Int, Int, String, String, Long, Double, (Int, Int))] = {
+    Try {
       val parts = line.split(",", -1)
       if (parts.length < 10) None
-      else
+      else {
         val userId = parts(0).trim.toInt
         val workoutId = parts(1).trim.toInt
         val sport = parts(2).trim.toLowerCase
@@ -50,36 +52,43 @@ object FitRecWeatherParser:
 
         if (speedKmh <= 0.0 || (gender != "male" && gender != "female")) None
         else Some((userId, workoutId, sport, gender, hourBucket, speedKmh, cell(lat, lon)))
-    .toOption.flatten
+      }
+    }.toOption.flatten
+  }
 
   /**
    * Parses a line of the weather dataset.
    * Returns: (station_id, hour_bucket, temp_celsius)
    */
-  def parseWeatherLine(line: String): Option[(String, Long, Double)] = 
-    Try
+  def parseWeatherLine(line: String): Option[(String, Long, Double)] = {
+    Try {
       val parts = line.split(",", -1)
       if (parts.length < 4) None
-      else
+      else {
         val stationId = parts(0).trim
         val hourBucket = hourBucketFromDateHour(parts(1), parts(2))
         val temp = parts(3).trim.toDouble
         Some((stationId, hourBucket, temp))
-    .toOption.flatten
+      }
+    }.toOption.flatten
+  }
 
   /**
    * Parses a line of the stations dataset.
    * Returns: (station_id, city, country, (lat_cell, lon_cell))
    */
-  def parseStationsLine(line: String): Option[(String, String, String, (Int, Int))] =
-    Try
+  def parseStationsLine(line: String): Option[(String, String, String, (Int, Int))] = {
+    Try {
       val parts = line.split(",", -1)
       if (parts.length < 5) None
-      else
+      else {
         val stationId = parts(0).trim
         val city = parts(1).trim
         val country = parts(2).trim
         val lat = parts(3).trim.toDouble
         val lon = parts(4).trim.toDouble
         Some((stationId, city, country, cell(lat, lon)))
-    .toOption.flatten
+      }
+    }.toOption.flatten
+  }
+}

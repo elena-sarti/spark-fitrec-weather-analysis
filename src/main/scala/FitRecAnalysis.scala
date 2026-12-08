@@ -4,19 +4,19 @@ import org.apache.spark.sql.SaveMode
 import org.apache.spark.{HashPartitioner, SparkConf}
 import org.apache.spark.storage.StorageLevel
 
-object FitRecAnalysis:
+object FitRecAnalysis {
 
-    val path_to_big = "../../../datasets/big/"
+    val path_to_big = "/datasets/big/"
 
     val path_fitrec = path_to_big + "fitrec.csv"
     val path_weather = path_to_big + "meteo_hourly.csv"
     val path_stations = path_to_big + "stations.csv"
 
     val output_columns = Seq("temperatureRange", "city", "sport", "gender", "avgSpeedVariationPct")
-    val path_output_naive = "../../../output/temperatureImpact"
-    val path_output_opt = "../../../output/temperatureImpact_optimized"
+    val path_output_naive = "/output/temperatureImpact"
+    val path_output_opt = "/output/temperatureImpact_optimized"
 
-     /** 5°C wide bucket, identified by its lower bound. */
+    /** 5°C wide bucket, identified by its lower bound. */
     def temperatureRange(temperature: Double): Int =
         Math.floor(temperature / 5.0).toInt * 5
 
@@ -24,36 +24,39 @@ object FitRecAnalysis:
     def round4(x: Double): Double =
         BigDecimal(x).setScale(4, BigDecimal.RoundingMode.HALF_EVEN).toDouble
 
-    def main(args: Array[String]): Unit =
+    def main(args: Array[String]): Unit = {
         // Create a SparkConf object; the configuration settings put here will override those given in the spark-submit
         val sparkConf = new SparkConf()
-        .setAppName("FitRec weather analysis job")
-    //      .set("spark.executor.memory", "4g")
-    //      .set("spark.executor.cores", "4")
-    //      .set("spark.executor.instances", "2")
+            .setAppName("FitRec weather analysis job")
+        //  .set("spark.executor.memory", "4g")
+        //  .set("spark.executor.cores", "4")
+        //  .set("spark.executor.instances", "2")
         val spark = SparkSession.builder.config(sparkConf).getOrCreate()
 
         val sqlContext = spark.sqlContext // needed to save as CSV
         import sqlContext.implicits._
 
-        if(args.length < 2)
+        if (args.length < 2) {
             println("The first parameter should indicate the deployment mode (\"local\", \"remote\", or \"sharedRemote\")")
             println("The second parameter should indicate the job: "
                 + "1 for the non-optimized version,"
                 + "2 for the optimized version,")
             return
+        }
 
         val deploymentMode = args(0)
         Commons.initializeSparkContext(deploymentMode, spark.sparkContext)
         var writeMode = deploymentMode
-        if (deploymentMode == "sharedRemote") then writeMode = "remote"
+        if (deploymentMode == "sharedRemote") {
+            writeMode = "remote"
+        }
 
         val job = args(1)
 
         val rddFitRec = spark.sparkContext.
             textFile(Commons.getDatasetPath(deploymentMode, path_fitrec)).
             flatMap(FitRecWeatherParser.parseFitRecLine).
-            filter(FitRecCleaning.isValid)
+            filter(FitRecCleaning.isValid _)
         val rddWeather = spark.sparkContext.
             textFile(Commons.getDatasetPath(deploymentMode, path_weather)).
             flatMap(FitRecWeatherParser.parseWeatherLine)
@@ -64,16 +67,15 @@ object FitRecAnalysis:
         // Preparation on the stations dataset, done on the driver: only few KBs
         val stationInfo = StationsPreparation.stationInfo(rddStations)
 
-
         // Version 1: non-optimized job
-        if (job == "1")
+        if (job == "1") {
             val rddStationInfo = spark.sparkContext.parallelize(stationInfo.toSeq)
             // (stationId, (geoCell, city))
 
             val rddWeatherKV = rddWeather.map(x => (x._1, (x._2, x._3)))
             // map -> (stationId, (hourBucket, temperature))
 
-            // join bewteen weather and stations
+            // join between weather and stations
             val rddJoinedWeather = rddStationInfo.
                 join(rddWeatherKV).
                 map({
@@ -132,7 +134,7 @@ object FitRecAnalysis:
             rddJoined.unpersist()
 
         // Version 2: optimized job
-        else if (job == "2")
+        } else if (job == "2") {
             val pCellHour = new HashPartitioner(64)
             val pUserIdSport = new HashPartitioner(16)
 
@@ -142,10 +144,10 @@ object FitRecAnalysis:
             // Join between weather and stations done with the broadcast: no shuffle for the join
             val rddJoinedWeatherOpt = rddWeather.
                 filter(x => bcStationInfo.value.contains(x._1)).
-                map(x =>
+                map { x =>
                     val (geoCell, city) = bcStationInfo.value(x._1)
                     ((geoCell, x._2), (x._3, 1, city))
-                ).
+                }.
                 reduceByKey(pCellHour, (t1, t2) => (t1._1 + t2._1, t1._2 + t2._2, t1._3)).
                 mapValues(x => (x._1 / x._2, x._3))
             // filter ->        (stationId, hourBucket, temperature) of known stations only
@@ -179,7 +181,7 @@ object FitRecAnalysis:
 
             // compute the average speed per (userId, sport)
             val rddAvgUserSpeedPre = rddFitPre.
-                map({ case ((userId, sport, _, _, _), v) => ((userId, sport), v)} ).
+                map({ case ((userId, sport, _, _, _), v) => ((userId, sport), v) }).
                 reduceByKey(pUserIdSport, (v1, v2) => (v1._1 + v2._1, v1._2 + v2._2)).
                 mapValues(v => v._1 / v._2)
             // mapValues ->     ((userId, sport), (sumSpeed, count))
@@ -212,4 +214,8 @@ object FitRecAnalysis:
 
             rddFitPre.unpersist()
 
-        else println("Wrong job number")
+        } else {
+            println("Wrong job number")
+        }
+    }
+}
