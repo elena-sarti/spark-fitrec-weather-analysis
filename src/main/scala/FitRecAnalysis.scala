@@ -96,8 +96,7 @@ object FitRecAnalysis {
                 map({
                     case (_, ((userId, sport, gender, speed), (avgTemp, city))) =>
                         ((userId, sport), (gender, city, avgTemp, speed))
-                }).
-                persist(StorageLevel.MEMORY_AND_DISK)
+                })
             // map ->  ((geoCell, hourBucket), (userId, sport, gender, speed))
             // join -> ((geoCell, hourBucket), ((userId, sport, gender, speed), (avgTemp, city)))
             // map ->  ((userId, sport), (gender, city, avgTemp, speed))
@@ -131,15 +130,13 @@ object FitRecAnalysis {
             // reduceByKey ->   ((tempRange, city, sport, gender), (sumVariation, count))
             // map ->           ((tempRange, city, sport, gender), avgVariationPct) we add +0.0  in order to have 0.0 instead of -0.0
 
-            rddJoined.unpersist()
-
         // Version 2: optimized job
         } else if (job == "2") {
             val pCellHour = new HashPartitioner(64)
             val pUserIdSport = new HashPartitioner(16)
 
             val bcStationInfo = spark.sparkContext.broadcast(stationInfo)
-            // stationId -> (geoCell, city)
+            // (stationId, (geoCell, city))
 
             // Join between weather and stations done with the broadcast: no shuffle for the join
             val rddJoinedWeatherOpt = rddWeather.
