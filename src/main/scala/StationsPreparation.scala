@@ -3,7 +3,7 @@ import org.apache.spark.rdd.RDD
 object StationsPreparation {
 
   /**
-   * Resolves the ambiguity "more cities per geoCell": each cell gets one city,
+   * Resolves the problem of having more cities per geoCell: each cell gets one city,
    * the alphabetical minimum.
    *
    * Returns: stationId -> (geoCell, city)
