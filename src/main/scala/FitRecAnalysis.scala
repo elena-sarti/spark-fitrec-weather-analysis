@@ -132,8 +132,15 @@ object FitRecAnalysis {
 
         // Version 2: optimized job
         } else if (job == "2") {
-            val pCellHour = new HashPartitioner(64)
-            val pUserIdSport = new HashPartitioner(16)
+
+            /* We can define two HashPartitioners:
+            - pCellHour enforces a partitioning criteria on the key (geoCell, hourBucket) -> used on the weather data and in the join between FitRec and weather: since the
+            weather RDD is already partitioned with pCellHour, it is not shuffled again in the join.
+            - pUserIdSport enforces a partitioning criteria on the key (userId, sport) -> used both on the average speed per (userId, sport)
+            and on the joined data, so that the final join does not need any additional shuffle. */
+            val pCellHour = new HashPartitioner(42)
+            val pUserIdSport = new HashPartitioner(21)
+            // The number of partitions is a multiple of the number of task slots: 7 executors * 3 cores each -> 21 slots.
 
             val bcStationInfo = spark.sparkContext.broadcast(stationInfo)
             // (stationId, (geoCell, city))

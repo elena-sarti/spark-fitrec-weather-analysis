@@ -16,6 +16,9 @@ metastore_db/
 derby.log
 spark-warehouse/
 history/
+history_4nodes_3exec_2cores_4g/
+history_4nodes_4exec_2cores_3g/
+
 
 # --- Build Scala / Java / Gradle ---
 build/
