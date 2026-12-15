@@ -188,7 +188,7 @@ object FitRecAnalysis {
                 map({ case ((userId, sport, _, _, _), v) => ((userId, sport), v) }).
                 reduceByKey(pUserIdSport, (v1, v2) => (v1._1 + v2._1, v1._2 + v2._2)).
                 mapValues(v => v._1 / v._2)
-            // mapValues ->     ((userId, sport), (sumSpeed, count))
+            // map ->           ((userId, sport), (sumSpeed, count))
             // reduceByKey ->   ((userId, sport), (totalSpeed, totalCount))
             // mapValues ->     ((userId, sport), avgSpeed)
 
