@@ -128,7 +128,7 @@ object FitRecAnalysis {
             // join ->          ((userId, sport), ((gender, city, avgTemp, speed), avgSpeed))
             // map ->           ((tempRange, city, sport, gender), (variation, 1))
             // reduceByKey ->   ((tempRange, city, sport, gender), (sumVariation, count))
-            // map ->           ((tempRange, city, sport, gender), avgVariationPct) we add +0.0  in order to have 0.0 instead of -0.0
+            // mapValues ->     ((tempRange, city, sport, gender), avgVariationPct) we add +0.0  in order to have 0.0 instead of -0.0
 
         // Version 2: optimized job
         } else if (job == "2") {
@@ -139,8 +139,8 @@ object FitRecAnalysis {
             - pUserIdSport enforces a partitioning criteria on the key (userId, sport) -> used both on the average speed per (userId, sport)
             and on the joined data, so that the final join does not need any additional shuffle. */
             val pCellHour = new HashPartitioner(42)
-            val pUserIdSport = new HashPartitioner(21)
-            // The number of partitions is a multiple of the number of task slots: 7 executors * 3 cores each -> 21 slots.
+            val pUserIdSport = new HashPartitioner(42)
+            // The number of partitions is a multiple of the number of cores: 7 executors * 3 cores each -> 21 cores => 2 tasks per core
 
             val bcStationInfo = spark.sparkContext.broadcast(stationInfo)
             // (stationId, (geoCell, city))
@@ -162,10 +162,10 @@ object FitRecAnalysis {
             // Pre-aggregation of FitRec, since it contains more observations per (geoCell, hour): one row per (user, sport, gender, cell, hour)
             val rddFitPre = rddFitRec.
                 map(x => ((x._1, x._3, x._4, x._7, x._5), (x._6, 1))).
-                reduceByKey((v1, v2) => (v1._1 + v2._1, v1._2 + v2._2)).
+                reduceByKey((v1, v2) => (v1._1 + v2._1, v1._2 + v2._2), 42).
                 persist(StorageLevel.MEMORY_AND_DISK)
             // map ->           ((userId, sport, gender, geoCell, hourBucket), (speed, 1))
-            // reduceByKey ->   ((userId, sport, gender, geoCell, hourBucket), (sumSpeed, count))
+            // reduceByKey ->   ((userId, sport, gender, geoCell, hourBucket), (sumSpeed, count)) we enforce 42 partitions on the resulting RDD => fewer partitions => fewer tasks, and each task runs for a reasonable time (not too low)
 
             // Join pre-aggregated FitRec with weather
             val rddJoinedPre = rddFitPre.
@@ -199,7 +199,7 @@ object FitRecAnalysis {
                     case ((_, sport), ((gender, city, avgTemp, sumSpeed, count), avgSpeed)) =>
                         ((temperatureRange(avgTemp), city, sport, gender), ((sumSpeed - count * avgSpeed) / avgSpeed, count))
                 }).
-                reduceByKey((v1, v2) => (v1._1 + v2._1, v1._2 + v2._2)).
+                reduceByKey((v1, v2) => (v1._1 + v2._1, v1._2 + v2._2), 7).
                 mapValues(v => round4(v._1 / v._2 * 100) + 0.0).
                 sortByKey().
                 map({
@@ -211,7 +211,7 @@ object FitRecAnalysis {
                 save(Commons.getDatasetPath(writeMode, path_output_opt))
             // join ->          ((userId, sport), ((gender, city, avgTemp, sumSpeed, count), avgSpeed))
             // map ->           ((tempRange, city, sport, gender), (sumVariation, count))
-            // reduceByKey ->   ((tempRange, city, sport, gender), (totSumVariation, totCount))
+            // reduceByKey ->   ((tempRange, city, sport, gender), (totSumVariation, totCount)) we enforce 7 partitions, so each task works for a reasonable amount of time
             // mapValues ->     ((tempRange, city, sport, gender), avgVariationPct)
             // sortByKey ->     same structure, sorted by key
             // map ->           (tempRange, city, sport, gender, avgVariationPct)
