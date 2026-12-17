@@ -3,19 +3,25 @@ import csv
 import math
 import time
 
+
 def haversine_km(lat1, lon1, lat2, lon2):
     r = 6371.0
     phi1, phi2 = math.radians(lat1), math.radians(lat2)
     dphi = math.radians(lat2 - lat1)
     dlambda = math.radians(lon2 - lon1)
-    a = math.sin(dphi / 2.0) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2.0) ** 2
+    a = (
+        math.sin(dphi / 2.0) ** 2
+        + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2.0) ** 2
+    )
     return 2.0 * r * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
+
 
 t0 = time.time()
 fitrec_cells = set()
 
-with open("./datasets/endomondoHR.json", "r", encoding="utf-8") as fin, \
-     open("./datasets/fitrec_flat.csv", "w", newline="", encoding="utf-8") as fout:
+with open("./datasets/endomondoHR.json", "r", encoding="utf-8") as fin, open(
+    "./datasets/fitrec.csv", "w", newline="", encoding="utf-8"
+) as fout:
 
     writer = csv.writer(fout)
     # Schema: user_id, workout_id, sport, gender, timestamp, speed_kmh, heart_rate, altitude, latitude, longitude
@@ -60,18 +66,49 @@ with open("./datasets/endomondoHR.json", "r", encoding="utf-8") as fin, \
             if sp is None or sp <= 0.5 or sp > 60.0:
                 continue
 
-            hr = hr_list[i] if (hr_list is not None and i < len(hr_list) and hr_list[i] is not None) else ""
-            alt = alt_list[i] if (alt_list is not None and i < len(alt_list) and alt_list[i] is not None) else ""
+            hr = (
+                hr_list[i]
+                if (hr_list is not None and i < len(hr_list) and hr_list[i] is not None)
+                else ""
+            )
+            alt = (
+                alt_list[i]
+                if (
+                    alt_list is not None
+                    and i < len(alt_list)
+                    and alt_list[i] is not None
+                )
+                else ""
+            )
 
-            writer.writerow([user_id, workout_id, sport, gender, ts, round(sp, 3), hr, alt, lat, lon])
+            writer.writerow(
+                [
+                    user_id,
+                    workout_id,
+                    sport,
+                    gender,
+                    ts,
+                    round(sp, 3),
+                    hr,
+                    alt,
+                    lat,
+                    lon,
+                ]
+            )
             fitrec_cells.add((round(lat), round(lon)))
 
         if line_num % 25000 == 0:
-            print(f"[{time.time() - t0:.1f}s] Processati {line_num}/253020 workout...", flush=True)
+            print(
+                f"[{time.time() - t0:.1f}s] Processati {line_num}/253020 workout...",
+                flush=True,
+            )
 
 with open("fitrec_cells.csv", "w", newline="", encoding="utf-8") as fcells:
     cwriter = csv.writer(fcells)
     for lat_c, lon_c in sorted(fitrec_cells):
         cwriter.writerow([lat_c, lon_c])
 
-print(f"Completato in {time.time() - t0:.1f}s! Celle uniche: {len(fitrec_cells)}", flush=True)
+print(
+    f"Completato in {time.time() - t0:.1f}s! Celle uniche: {len(fitrec_cells)}",
+    flush=True,
+)
