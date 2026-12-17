@@ -1,8 +1,8 @@
 import csv
 import os
 
-MAX_FITREC_BYTES = 6_500_000   
-MAX_WORKOUTS_PER_USER = 3      
+MAX_FITREC_BYTES = 6_500_000
+MAX_WORKOUTS_PER_USER = 3
 
 selected_rows = []
 sample_cells = set()
@@ -12,7 +12,7 @@ seen_workouts = {}
 gender_bytes = {"male": 0, "female": 0}
 target_per_gender = MAX_FITREC_BYTES // 2
 
-with open("./datasets/fitrec_flat.csv", "r", encoding="utf-8") as f:
+with open("./datasets/fitrec.csv", "r", encoding="utf-8") as f:
     reader = csv.reader(f)
     for row in reader:
         if len(row) < 10:
